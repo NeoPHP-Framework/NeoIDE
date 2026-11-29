@@ -346,6 +346,49 @@ if (args.Length == 3 && args[0] == "--render")
                 }
                 continue;
             }
+            if (onlyWhat == "strip")
+            {
+                // many plugin tool windows: the strip keeps the built-in buttons + "⋯", the plugins are in its menu
+                void Ok(string name, bool ok, string detail = "") => Console.WriteLine($"{(ok ? "PASS" : "FAIL")}  {name}{(ok || detail.Length == 0 ? "" : "  → " + detail.Replace("\n", "⏎"))}");
+                var pinnedBefore = NeoIDE.Services.AppSettings.Current.PinnedToolWindows;
+                NeoIDE.Services.AppSettings.Current.PinnedToolWindows = null;
+                var sw = new NeoIDE.MainWindow();
+                try
+                {
+                    Snap(sw, $"v2-strip-{tn0}", 1200, 560, () =>
+                    {
+                        var icons = new[] { "", "", "", "", "", "", "", "", "", "", "" };
+                        for (int k = 0; k < icons.Length; k++)
+                        {
+                            var n = k;
+                            sw.AddPluginToolWindow(new NeoIDE.Sdk.ToolWindow
+                            {
+                                Id = "test" + n, Title = "Test tool " + n, Icon = icons[n],
+                                Location = n % 3 == 2 ? NeoIDE.Sdk.ToolWindowLocation.Bottom : NeoIDE.Sdk.ToolWindowLocation.Left,
+                                Create = () => new System.Windows.Controls.TextBlock { Text = "tool " + n },
+                            });
+                        }
+                        var top = (System.Windows.Controls.Panel)sw.FindName("StripTop");
+                        var bottom = (System.Windows.Controls.Panel)sw.FindName("StripBottom");
+                        Ok("strip: plugin tool windows are not all stacked in the bar", top.Children.Count == 4 && bottom.Children.Count == 6, $"{top.Children.Count} / {bottom.Children.Count}");
+                        var menu = sw.BuildMoreToolWindowsMenu();
+                        Ok("strip: the ⋯ menu lists the tool windows of the plugins", menu.Items.OfType<System.Windows.Controls.MenuItem>().Count(m => (m.Header as string ?? "").StartsWith("Test tool")) == icons.Length);
+                        sw.SetToolWindowPinned("test1", true);
+                        sw.SetToolWindowPinned("test2", true);
+                        Ok("strip: a pinned tool window gets its button in its group", top.Children.Count == 5 && bottom.Children.Count == 7 && sw.IsToolWindowPinned("test1"), $"{top.Children.Count} / {bottom.Children.Count}");
+                        sw.ShowPluginToolWindow("test4");
+                        var more = top.Children.OfType<System.Windows.Controls.Primitives.ToggleButton>().Last();
+                        Ok("strip: the ⋯ button is checked while one of its tool windows is open", more.IsChecked == true);
+                    });
+                }
+                finally
+                {
+                    sw.Close();
+                    NeoIDE.Services.AppSettings.Current.PinnedToolWindows = pinnedBefore;
+                    NeoIDE.Services.AppSettings.Current.Save();
+                }
+                continue;
+            }
             if (onlyWhat == "inspections")
             {
                 // greyed unused symbols, undefined members underlined, usages after the methods

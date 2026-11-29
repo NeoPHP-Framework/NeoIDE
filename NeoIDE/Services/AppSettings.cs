@@ -35,6 +35,8 @@ public sealed class AppSettings
     public bool EditorShowFolding { get; set; } = true;
     public bool ShowStatusBar { get; set; } = true;
     public bool ShowToolStrip { get; set; } = true;
+    /// <summary>The plugin tool windows pinned to the left strip; the others are in its "More tool windows" button.</summary>
+    public List<string>? PinnedToolWindows { get; set; }
 
     // ---- Main window placement
     public double WindowLeft { get; set; }

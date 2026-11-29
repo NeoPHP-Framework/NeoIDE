@@ -44,16 +44,14 @@ public partial class MainWindow
         };
         var panel = new PluginPanel { Def = def, Toggle = toggle };
         _pluginPanels[panel.Key] = panel;
-        if (def.Location == ToolWindowLocation.Left)
-        {
-            StripTop.Children.Add(toggle);
-            toggle.Click += (_, _) => ShowSidePanel(toggle.IsChecked == true ? panel.Key : null);
-        }
-        else
-        {
-            StripBottom.Children.Insert(StripBottom.Children.Count, toggle);
-            toggle.Click += (_, _) => ShowBottom(toggle.IsChecked == true ? panel.Key : null);
-        }
+        if (def.Location == ToolWindowLocation.Left) toggle.Click += (_, _) => ShowSidePanel(toggle.IsChecked == true ? panel.Key : null);
+        else toggle.Click += (_, _) => ShowBottom(toggle.IsChecked == true ? panel.Key : null);
+        var unpin = new MenuItem { Header = "Remove from the Tool Window Bar" };
+        unpin.Click += (_, _) => SetToolWindowPinned(def.Id, false);
+        var more = new MenuItem { Header = "More Tool Windows…" };
+        more.Click += (_, _) => OpenMoreToolWindows();
+        toggle.ContextMenu = new ContextMenu { Items = { unpin, more } };
+        RefreshToolStrip();
     }
 
     public void ShowPluginToolWindow(string id)
@@ -61,6 +59,106 @@ public partial class MainWindow
         if (!_pluginPanels.TryGetValue("plugin:" + id, out var p)) return;
         if (p.Def.Location == ToolWindowLocation.Left) ShowSidePanel(p.Key);
         else ShowBottom(p.Key);
+    }
+
+    // ------------------------------------------------------------------ tool window bar: pinned plugins, "More tool windows"
+
+    private ToggleButton? _moreToolWindows;
+
+    /// <summary>Whether the tool window of a plugin has its own button in the left strip (the others: the "⋯" button).</summary>
+    public bool IsToolWindowPinned(string id) => AppSettings.Current.PinnedToolWindows?.Contains(id) == true;
+
+    public void SetToolWindowPinned(string id, bool pinned)
+    {
+        var s = AppSettings.Current;
+        var list = s.PinnedToolWindows ?? new List<string>();
+        list.Remove(id);
+        if (pinned) list.Add(id);
+        s.PinnedToolWindows = list.Count > 0 ? list : null;
+        s.Save();
+        RefreshToolStrip();
+    }
+
+    /// <summary>The plugin buttons of the strip: the pinned ones in their group, the others in the "More tool windows" menu.</summary>
+    private void RefreshToolStrip()
+    {
+        if (_moreToolWindows == null)
+        {
+            _moreToolWindows = new ToggleButton
+            {
+                Style = (Style)FindResource("StripToggle"), ToolTip = "More Tool Windows",
+                Content = new TextBlock { Text = "", FontFamily = (FontFamily)FindResource("Icons"), FontSize = 15 },
+            };
+            _moreToolWindows.Click += (_, _) => OpenMoreToolWindows();
+        }
+        foreach (var p in _pluginPanels.Values)
+        {
+            StripTop.Children.Remove(p.Toggle);
+            StripBottom.Children.Remove(p.Toggle);
+        }
+        StripTop.Children.Remove(_moreToolWindows);
+        foreach (var p in _pluginPanels.Values.Where(p => IsToolWindowPinned(p.Def.Id)))
+            (p.Def.Location == ToolWindowLocation.Left ? StripTop : StripBottom).Children.Add(p.Toggle);
+        if (_pluginPanels.Values.Any(p => !IsToolWindowPinned(p.Def.Id))) StripTop.Children.Add(_moreToolWindows);
+        SyncMoreToolWindows();
+    }
+
+    /// <summary>The "⋯" button is checked while one of the tool windows it holds is open.</summary>
+    private void SyncMoreToolWindows()
+    {
+        if (_moreToolWindows != null)
+            _moreToolWindows.IsChecked = _pluginPanels.Values.Any(p => !IsToolWindowPinned(p.Def.Id) && p.Toggle.IsChecked == true);
+    }
+
+    /// <summary>The menu of the "⋯" button: the tool windows of the plugins (click: open / close), pin them to the bar.</summary>
+    public ContextMenu BuildMoreToolWindowsMenu()
+    {
+        var menu = new ContextMenu();
+        foreach (var p in _pluginPanels.Values.OrderBy(p => p.Def.Title, StringComparer.CurrentCultureIgnoreCase))
+        {
+            var open = p.Toggle.IsChecked == true;
+            var item = new MenuItem
+            {
+                Header = p.Def.Title.Literal(), IsChecked = open,
+                Icon = new TextBlock { Text = p.Def.Icon, FontFamily = (FontFamily)FindResource("Icons"), FontSize = 13 },
+                InputGestureText = IsToolWindowPinned(p.Def.Id) ? "in the bar" : "",
+            };
+            var panel = p;
+            item.Click += (_, _) =>
+            {
+                if (panel.Def.Location == ToolWindowLocation.Left) ShowSidePanel(open ? null : panel.Key);
+                else ShowBottom(open ? null : panel.Key);
+            };
+            menu.Items.Add(item);
+        }
+        if (_pluginPanels.Count == 0) menu.Items.Add(new MenuItem { Header = "No plugin tool window", IsEnabled = false });
+        else
+        {
+            menu.Items.Add(new Separator());
+            var bar = new MenuItem { Header = "Show in the Tool Window Bar" };
+            foreach (var p in _pluginPanels.Values.OrderBy(p => p.Def.Title, StringComparer.CurrentCultureIgnoreCase))
+            {
+                var pin = new MenuItem { Header = p.Def.Title.Literal(), IsCheckable = true, IsChecked = IsToolWindowPinned(p.Def.Id), StaysOpenOnClick = true };
+                var id = p.Def.Id;
+                pin.Click += (_, _) => SetToolWindowPinned(id, pin.IsChecked);
+                bar.Items.Add(pin);
+            }
+            menu.Items.Add(bar);
+        }
+        menu.Items.Add(new Separator());
+        var manage = new MenuItem { Header = "Manage Plugins…" };
+        manage.Click += ManagePlugins_Click;
+        menu.Items.Add(manage);
+        return menu;
+    }
+
+    private void OpenMoreToolWindows()
+    {
+        var menu = BuildMoreToolWindowsMenu();
+        menu.PlacementTarget = _moreToolWindows is { IsVisible: true } ? _moreToolWindows : ToolStrip;
+        menu.Placement = PlacementMode.Right;
+        menu.Closed += (_, _) => SyncMoreToolWindows();
+        menu.IsOpen = true;
     }
 
     private FrameworkElement CreatePluginContent(PluginPanel p)
@@ -88,6 +186,7 @@ public partial class MainWindow
             if (p.Content != null) p.Content.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
             if (active) SidePanelTitle.Text = p.Def.Title;
         }
+        SyncMoreToolWindows();
     }
 
     private TabItem? PluginBottomTab(string? which)
@@ -105,6 +204,7 @@ public partial class MainWindow
     private void SyncPluginBottomPanels(string? which)
     {
         foreach (var p in _pluginPanels.Values.Where(p => p.Def.Location == ToolWindowLocation.Bottom)) p.Toggle.IsChecked = p.Key == which;
+        SyncMoreToolWindows();
     }
 
     // ------------------------------------------------------------------ documents (editor area)

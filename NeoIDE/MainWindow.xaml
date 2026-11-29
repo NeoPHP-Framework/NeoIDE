@@ -363,7 +363,10 @@
 
             <!-- ================= Left tool strip ================= -->
             <Border x:Name="ToolStrip" DockPanel.Dock="Left" Width="40" Background="{DynamicResource PanelBg}" BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,0,1,0">
-                <DockPanel>
+                <!-- the bottom group stays at the bottom; when the window is too short for all the buttons, the strip
+                     scrolls (mouse wheel) instead of drawing the two groups over each other -->
+                <ScrollViewer x:Name="StripScroll" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                <DockPanel MinHeight="{Binding ViewportHeight, ElementName=StripScroll}">
                     <StackPanel x:Name="StripTop" DockPanel.Dock="Top">
                         <ToggleButton x:Name="ProjectToggle" Style="{StaticResource StripToggle}" IsChecked="True" Click="ProjectToggle_Click" ToolTip="Project (Alt+1)">
                             <TextBlock Text="&#xE8B7;" FontFamily="{StaticResource Icons}" FontSize="15"/>
@@ -395,8 +398,9 @@
                             <TextBlock Text="&#xE71E;" FontFamily="{StaticResource Icons}" FontSize="14"/>
                         </ToggleButton>
                     </StackPanel>
-                    <Border/>
+                    <Border MinHeight="10"/>
                 </DockPanel>
+                </ScrollViewer>
             </Border>
 
             <!-- ================= Workspace ================= -->

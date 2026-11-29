@@ -36,7 +36,8 @@ The IDE of the [NeoPHP](https://github.com/NeoPHP-Framework) framework — a Php
   programs, Ctrl+click on file paths; NeoConsole (`php bin/neo` with completion and interactive questions)
 - **Composer packages** manager, Markdown preview
 - **Themes** in JSON and **plugins** (Database MySQL / SQLite, Mercure, Routes, Logs, NeoPHP Toolbox) from the
-  [NeoIDE Marketplace](https://github.com/NeoPHP-Framework/neo-ide-marketplace)
+  [NeoIDE Marketplace](https://github.com/NeoPHP-Framework/neo-ide-marketplace); the tool windows of the plugins are in the
+  "⋯" button of the left bar, each one can be pinned to the bar (right-click a button: remove it)
 - **Automatic updates**: only the changed files are downloaded
 
 ## Install
