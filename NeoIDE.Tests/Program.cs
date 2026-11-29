@@ -900,6 +900,10 @@ Check("optimize imports removes unused", opt != null && !c2.Remove(opt.Value.Off
 var c3 = head + "class X { public function a(Request $r) { new Kernel(); } }";
 var unres = new PhpInsight(Workspace.Index).FindUnresolvedClasses(c3, PhpParser.Parse(c3));
 Check("unresolved class + candidates", unres.Any(u => u.name == "Kernel" && u.candidates.Any(c => c.Fqn == "App\\Kernel")), string.Join(",", unres.Select(u => u.name)));
+var c3b = head + "class X { public function a(Foo|Bar $x) { return json_encode($x, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | MY_APP_FLAG) . E_ALL; } }";
+var unresB = new PhpInsight(Workspace.Index).FindUnresolvedClasses(c3b, PhpParser.Parse(c3b));
+Check("constants combined with | are not classes (JSON_PRETTY_PRINT | ...), union types still checked",
+    !unresB.Any(u => u.name.StartsWith("JSON_") || u.name == "MY_APP_FLAG") && unresB.Any(u => u.name == "Foo") && unresB.Any(u => u.name == "Bar"), string.Join(",", unresB.Select(u => u.name)));
 
 var c4 = head + "class X extends AbstractController { function i() { return $this->render('";
 var tpl = completion.Complete(c4, c4.Length, null, false);

@@ -143,6 +143,10 @@ public sealed class PhpInsight
                 || (prev.Text != null && (prev.IsWord("new") || prev.IsWord("extends") || prev.IsWord("implements") || prev.IsWord("instanceof") || prev.Is("#[") || prev.Is(":") || prev.Is("?") || prev.Is("|") || prev.IsWord("use") || prev.Is(",") && IsInImplementsOrCatch(sig, i)));
             if (!classPosition) continue;
             if (PhpTypes.Builtin.Contains(t.Text)) continue;
+            // JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE: constants combined with "|" are not a union type
+            bool sureClass = next.Text != null && (next.Is("::") || next.Kind == TokKind.Variable)
+                || prev.Text != null && (prev.IsWord("new") || prev.IsWord("extends") || prev.IsWord("implements") || prev.IsWord("instanceof") || prev.Is("#["));
+            if (!sureClass && (_index.HasConstant(t.Text) || IsConstantName(t.Text))) continue;
             var fqn = info.ResolveClass(t.Text);
             if (_index.GetClass(fqn) != null) continue;
             if (info.Classes.Any(c => c.Name == t.Text)) continue;
@@ -151,6 +155,9 @@ public sealed class PhpInsight
         }
         return list;
     }
+
+    /// <summary>FOO_BAR, E_ALL, JSON_THROW_ON_ERROR: the naming of the constants (upper case, at least one '_').</summary>
+    private static bool IsConstantName(string name) => name.Contains('_') && name.All(c => char.IsUpper(c) || char.IsDigit(c) || c == '_');
 
     /// <summary>Concrete classes of the file that miss methods of their interfaces / abstract parents.</summary>
     public List<MissingMethods> FindMissingImplementations(PhpFileInfo info)

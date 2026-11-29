@@ -283,6 +283,12 @@ public sealed class PhpIndex
         lock (_sync) return _constants.ToList();
     }
 
+    /// <summary>A global constant (PHP built-in like JSON_PRETTY_PRINT, or define() / const of the project).</summary>
+    public bool HasConstant(string name)
+    {
+        lock (_sync) return _constants.Contains(name);
+    }
+
     public List<string> AllNamespaces()
     {
         lock (_sync) return _namespaces.ToList();
