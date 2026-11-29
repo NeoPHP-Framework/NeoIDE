@@ -343,6 +343,19 @@ public partial class MainWindow : Window, IIdeShell
             tabItem.Content = new ScrollViewer { Content = img, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto };
             tab = new EditorTab { Path = path, Tab = tabItem, Title = title };
         }
+        else if (IdeHost.Instance.FileViewerFor(ext) is { } viewer)
+        {
+            // a plugin shows this kind of file (e.g. the preview of an .eml mail)
+            FrameworkElement view;
+            try { view = viewer.Create(path); }
+            catch (Exception ex)
+            {
+                PluginManager.Log($"file viewer {viewer.Id}: {ex}");
+                view = new TextBlock { Text = $"{Path.GetFileName(path)} could not be shown:\n{ex.Message}", Margin = new Thickness(14), TextWrapping = TextWrapping.Wrap, Foreground = ThemeManager.Brush("ErrorFg") };
+            }
+            tabItem.Content = view;
+            tab = new EditorTab { Path = path, Tab = tabItem, Title = title };
+        }
         else
         {
             var info = new FileInfo(path);
@@ -484,6 +497,7 @@ public partial class MainWindow : Window, IIdeShell
         tab.Editor?.Detach();
         _tabs.Remove(tab);
         EditorTabs.Items.Remove(tab.Tab);
+        if (tab.Editor == null && tab.Tab.Content is IDisposable disposable) try { disposable.Dispose(); } catch { }
         UpdateEmptyHint();
     }
 

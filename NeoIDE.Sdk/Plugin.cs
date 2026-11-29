@@ -57,6 +57,16 @@ public sealed class ToolWindow
     public bool RequiresProject { get; init; } = true;
 }
 
+/// <summary>Opens the files of some extensions (e.g. ".eml") in a view of the plugin instead of the text editor.</summary>
+public sealed class FileViewer
+{
+    public required string Id { get; init; }
+    /// <summary>The extensions handled, with the dot: ".eml".</summary>
+    public required string[] Extensions { get; init; }
+    /// <summary>Builds the view of a file (full path). Called when the file is opened.</summary>
+    public required Func<string, FrameworkElement> Create { get; init; }
+}
+
 public sealed record CommandResult(int ExitCode, string Output, string Error)
 {
     public bool Success => ExitCode == 0;
@@ -107,6 +117,8 @@ public interface IIde
     void OpenDocument(string id, string title, Func<FrameworkElement> create, string? icon = null);
     void CloseDocument(string id);
     void OpenFile(string path, int line = 0);
+    /// <summary>The files of <see cref="FileViewer.Extensions"/> open in the view of the plugin (NeoIDE 2.9.0 or newer).</summary>
+    void AddFileViewer(FileViewer viewer);
     /// <summary>Opens the declaration of a PHP class (and of one of its members). False when the class is not indexed.</summary>
     bool GoToClass(string fqcn, string? member = null);
 

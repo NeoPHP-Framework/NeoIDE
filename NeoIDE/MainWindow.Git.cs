@@ -363,6 +363,7 @@ public partial class MainWindow
 
     /// <summary>Render checks: the editor of the selected tab, a new terminal.</summary>
     public Editor.CodeEditor? EditorForPreview => CurrentEditor;
+    public TabControl EditorTabsForPreview => EditorTabs;
     public Controls.Terminal.TerminalView ShellForPreview(Controls.Terminal.ShellKind kind) => NewShell(kind);
 
     private void GitClone_Click(object sender, RoutedEventArgs e)

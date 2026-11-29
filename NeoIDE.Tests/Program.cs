@@ -113,7 +113,29 @@ if (args.Length == 3 && args[0] == "--render")
                     main.ShowPluginToolWindow(parts[1]);
                     if (parts.Length > 2)
                         NeoIDE.Services.Plugins.IdeHost.Instance.MenuItems.First(m => m.Header.Contains(parts[2] == "console" ? "SQL" : parts[2])).OnClick();
+                    // a file opened in the viewer of a plugin (e.g. an .eml mail)
+                    if (Environment.GetEnvironmentVariable("NEOIDE_PLUGINS_OPEN") is { Length: > 0 } open)
+                    {
+                        // after the tabs of the last session are restored
+                        var openTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+                        openTimer.Tick += (_, _) =>
+                        {
+                            openTimer.Stop();
+                            main.OpenFile(Path.Combine(project, open));
+                            var shown = main.EditorTabsForPreview.SelectedContent;
+                            Console.WriteLine($"OPENED {open}: {shown?.GetType().FullName}");
+                        };
+                        openTimer.Start();
+                    }
                 });
+                // the output panes of the plugins follow the theme (text readable on the console background)
+                void Walk(System.Windows.DependencyObject d)
+                {
+                    if (d is System.Windows.Controls.TextBox tb && tb.GetType().Name == "OutputPane")
+                        Console.WriteLine($"OUTPUTPANE fg={tb.Foreground} bg={tb.Background} themeFg={ThemeManager.Brush("Fg")}");
+                    for (int c = 0; c < System.Windows.Media.VisualTreeHelper.GetChildrenCount(d); c++) Walk(System.Windows.Media.VisualTreeHelper.GetChild(d, c));
+                }
+                Walk(main);
                 main.Close();
             }
             File.WriteAllText(Path.Combine(outDir, "plugins.log.txt"), File.Exists(Path.Combine(AppSettings.Directory, "plugins.log")) ? File.ReadAllText(Path.Combine(AppSettings.Directory, "plugins.log")) : "");

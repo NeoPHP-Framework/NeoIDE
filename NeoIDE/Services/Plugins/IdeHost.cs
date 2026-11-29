@@ -27,6 +27,7 @@ internal sealed class IdeHost : IIde
 
     private readonly List<ToolWindow> _toolWindows = new();
     private readonly List<PluginMenuItem> _menuItems = new();
+    private readonly List<FileViewer> _fileViewers = new();
     private ProjectHandle? _project;
 
     public IReadOnlyList<ToolWindow> ToolWindows => _toolWindows;
@@ -90,6 +91,16 @@ internal sealed class IdeHost : IIde
     public void OpenDocument(string id, string title, Func<FrameworkElement> create, string? icon = null) => Shell?.OpenPluginDocument(id, title, create, icon);
     public void CloseDocument(string id) => Shell?.ClosePluginDocument(id);
     public void OpenFile(string path, int line = 0) => Shell?.OpenFileAt(path, line);
+
+    public void AddFileViewer(FileViewer viewer)
+    {
+        _fileViewers.RemoveAll(v => v.Id == viewer.Id);
+        _fileViewers.Add(viewer);
+    }
+
+    /// <summary>The viewer of a plugin for a file extension (".eml"), or null: the text editor.</summary>
+    public FileViewer? FileViewerFor(string extension) =>
+        _fileViewers.LastOrDefault(v => v.Extensions.Any(e => string.Equals(e, extension, StringComparison.OrdinalIgnoreCase)));
 
     public bool GoToClass(string fqcn, string? member = null)
     {
